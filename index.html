@@ -96,7 +96,7 @@
             })
             .catch(error => console.error('Error loading JSON:', error));
 
-        // 2. Render cards to the screen
+        // 2. Render summary cards to the screen (no URLs on summary cards)
         function renderCards(data) {
             const grid = document.getElementById('resultsGrid');
             grid.innerHTML = ''; 
@@ -131,16 +131,6 @@
                     `<span class="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded border border-purple-200">${escapeHtml(principle.name)}</span>`
                 ).join('');
 
-                const cleanUrl = normalizeUrl(item.url);
-                const urlSection = cleanUrl
-                    ? `<div class="mb-4 text-xs">
-                            <a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-blue-600 hover:text-blue-800 hover:underline break-all inline-flex items-center gap-1">
-                                <span>${escapeHtml(cleanUrl)}</span>
-                                <span aria-hidden="true">&#8599;</span>
-                            </a>
-                       </div>`
-                    : `<div class="mb-4 text-xs text-gray-400 italic">No source URL listed</div>`;
-
                 card.innerHTML = `
                     <div class="absolute top-4 right-4">
                         <span class="text-sm px-2 py-1 rounded-full border shadow-sm ${badgeColor}" title="One Health Relevance: ${relevance !== undefined ? relevance : 'Unknown'}">
@@ -148,8 +138,7 @@
                         </span>
                     </div>
                     <span class="text-xs font-bold text-blue-600 uppercase tracking-wider pr-12">${escapeHtml(item.type || 'Unknown')}</span>
-                    <h3 class="text-lg font-semibold mt-2 mb-2 line-clamp-3 pr-10">${escapeHtml(item.instrument || 'Untitled')}</h3>
-                    ${urlSection}
+                    <h3 class="text-lg font-semibold mt-2 mb-4 line-clamp-3 pr-10">${escapeHtml(item.instrument || 'Untitled')}</h3>
                     <div class="flex flex-wrap gap-1 mt-auto">
                         ${trackTags}
                         ${principleTags}
@@ -165,7 +154,7 @@
             const typeFilter = document.getElementById('typeFilter').value;
             
             const filtered = instrumentsData.filter(item => {
-                const textToSearch = ((item.instrument || "") + " " + (item.description || "") + " " + (item.url || "")).toLowerCase();
+                const textToSearch = ((item.instrument || "") + " " + (item.description || "")).toLowerCase();
                 const matchesSearch = textToSearch.includes(searchTerm);
                 const matchesType = typeFilter === "" || item.type === typeFilter;
                 return matchesSearch && matchesType;
@@ -177,7 +166,7 @@
         // 4. Modal Logic
         function formatText(text) {
             if (!text) return '<p class="text-gray-500 italic">No information available.</p>';
-            return text.split('\n').map(para => para.trim()).filter(para => para).map(para => `<p class="mb-2">${para}</p>`).join('');
+            return text.split('\n').map(para => para.trim()).filter(para => para).map(para => `<p class="mb-2">${escapeHtml(para)}</p>`).join('');
         }
 
         function openModal(id) {
@@ -196,15 +185,18 @@
             document.getElementById('modalMeta').innerHTML = metaInfo;
 
             const cleanUrl = normalizeUrl(item.url);
-            const modalLinkHtml = cleanUrl
-                ? `<div>
-                        <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Official Document / Source</h3>
-                        <a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 hover:underline break-all">${escapeHtml(cleanUrl)} &#8599;</a>
-                   </div>`
-                : '';
+            const sourceLinkHtml = cleanUrl
+                ? `<a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 hover:underline break-all inline-flex items-center gap-1">
+                        <span>${escapeHtml(cleanUrl)}</span>
+                        <span aria-hidden="true">&#8599;</span>
+                   </a>`
+                : `<p class="text-gray-500 italic">No source URL listed.</p>`;
 
             document.getElementById('modalContent').innerHTML = `
-                ${modalLinkHtml}
+                <div>
+                    <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Source / Official Text</h3>
+                    ${sourceLinkHtml}
+                </div>
 
                 <div>
                     <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Description</h3>
