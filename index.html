@@ -61,6 +61,32 @@
     <script>
         let instrumentsData = [];
 
+        // Extract a clean http(s) URL even if stored as "[url](url)" or "[label](url)"
+        function normalizeUrl(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string') return '';
+            const trimmed = rawUrl.trim();
+            const mdMatch = trimmed.match(/^\[[^\]]*\]\(([^)]+)\)$/);
+            const candidate = (mdMatch ? mdMatch[1] : trimmed).trim();
+            try {
+                const parsed = new URL(candidate);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.href;
+                }
+            } catch (_) {
+                return '';
+            }
+            return '';
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
         // 1. Fetch the data from the JSON file
         fetch('data.json')
             .then(response => response.json())
@@ -96,14 +122,24 @@
                     badgeColor = 'bg-red-50 border-red-200';
                 }
 
-                // Render Tags (using the new .name property)
+                // Render Tags
                 const trackTags = (item.actionTracks || []).map(track => 
-                    `<span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded border border-green-200">${track.name}</span>`
+                    `<span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded border border-green-200">${escapeHtml(track.name)}</span>`
                 ).join('');
                 
                 const principleTags = (item.principles || []).map(principle => 
-                    `<span class="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded border border-purple-200">${principle.name}</span>`
+                    `<span class="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded border border-purple-200">${escapeHtml(principle.name)}</span>`
                 ).join('');
+
+                const cleanUrl = normalizeUrl(item.url);
+                const urlSection = cleanUrl
+                    ? `<div class="mb-4 text-xs">
+                            <a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-blue-600 hover:text-blue-800 hover:underline break-all inline-flex items-center gap-1">
+                                <span>${escapeHtml(cleanUrl)}</span>
+                                <span aria-hidden="true">&#8599;</span>
+                            </a>
+                       </div>`
+                    : `<div class="mb-4 text-xs text-gray-400 italic">No source URL listed</div>`;
 
                 card.innerHTML = `
                     <div class="absolute top-4 right-4">
@@ -111,8 +147,9 @@
                             ${circleSymbol}
                         </span>
                     </div>
-                    <span class="text-xs font-bold text-blue-600 uppercase tracking-wider pr-12">${item.type || 'Unknown'}</span>
-                    <h3 class="text-lg font-semibold mt-2 mb-4 line-clamp-3 pr-10">${item.instrument || 'Untitled'}</h3>
+                    <span class="text-xs font-bold text-blue-600 uppercase tracking-wider pr-12">${escapeHtml(item.type || 'Unknown')}</span>
+                    <h3 class="text-lg font-semibold mt-2 mb-2 line-clamp-3 pr-10">${escapeHtml(item.instrument || 'Untitled')}</h3>
+                    ${urlSection}
                     <div class="flex flex-wrap gap-1 mt-auto">
                         ${trackTags}
                         ${principleTags}
@@ -128,7 +165,7 @@
             const typeFilter = document.getElementById('typeFilter').value;
             
             const filtered = instrumentsData.filter(item => {
-                const textToSearch = ((item.instrument || "") + " " + (item.description || "")).toLowerCase();
+                const textToSearch = ((item.instrument || "") + " " + (item.description || "") + " " + (item.url || "")).toLowerCase();
                 const matchesSearch = textToSearch.includes(searchTerm);
                 const matchesType = typeFilter === "" || item.type === typeFilter;
                 return matchesSearch && matchesType;
@@ -151,14 +188,24 @@
             document.getElementById('modalTitle').textContent = item.instrument || '';
             
             const metaInfo = [
-                item.governingBody ? `<strong>Body:</strong> ${item.governingBody}` : '',
-                item.year ? `<strong>Year:</strong> ${item.year}` : '',
-                item.parties ? `<strong>Parties:</strong> ${item.parties}` : ''
+                item.governingBody ? `<strong>Body:</strong> ${escapeHtml(item.governingBody)}` : '',
+                item.year ? `<strong>Year:</strong> ${escapeHtml(item.year)}` : '',
+                item.parties ? `<strong>Parties:</strong> ${escapeHtml(item.parties)}` : ''
             ].filter(Boolean).join(' | ');
             
             document.getElementById('modalMeta').innerHTML = metaInfo;
 
+            const cleanUrl = normalizeUrl(item.url);
+            const modalLinkHtml = cleanUrl
+                ? `<div>
+                        <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Official Document / Source</h3>
+                        <a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 hover:underline break-all">${escapeHtml(cleanUrl)} &#8599;</a>
+                   </div>`
+                : '';
+
             document.getElementById('modalContent').innerHTML = `
+                ${modalLinkHtml}
+
                 <div>
                     <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Description</h3>
                     ${formatText(item.description)}
@@ -168,13 +215,13 @@
                     <div>
                         <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Foundational Principles</h3>
                         <ul class="list-disc pl-5 space-y-2">
-                            ${(item.principles || []).map(p => `<li><strong>${p.name}:</strong> ${p.narrative}</li>`).join('')}
+                            ${(item.principles || []).map(p => `<li><strong>${escapeHtml(p.name)}:</strong> ${escapeHtml(p.narrative)}</li>`).join('')}
                         </ul>
                     </div>
                     <div>
                         <h3 class="font-bold text-lg text-gray-900 border-b pb-1 mb-2">Action Tracks</h3>
                         <ul class="list-disc pl-5 space-y-2">
-                            ${(item.actionTracks || []).map(t => `<li><strong>${t.name}:</strong> ${t.narrative}</li>`).join('')}
+                            ${(item.actionTracks || []).map(t => `<li><strong>${escapeHtml(t.name)}:</strong> ${escapeHtml(t.narrative)}</li>`).join('')}
                         </ul>
                     </div>
                 </div>
